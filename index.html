@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finanzplaner</title>
+  <style>
+    /* ── Reset & Basis ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #0f1117;
+      --surface:   #1a1d2e;
+      --card:      #22263a;
+      --border:    #2e3350;
+      --accent:    #6c63ff;
+      --accent2:   #00d4aa;
+      --danger:    #ff5c7a;
+      --warn:      #ffb347;
+      --text:      #e8eaf6;
+      --muted:     #8890b5;
+      --radius:    12px;
+      --shadow:    0 4px 24px rgba(0,0,0,.45);
+    }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 230px; min-height: 100vh; background: var(--surface);
+      border-right: 1px solid var(--border); display: flex; flex-direction: column;
+      padding: 24px 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: 100;
+    }
+    #sidebar .logo { padding: 0 20px 28px; font-size: 1.25rem; font-weight: 700; color: var(--accent); letter-spacing: .5px; }
+    #sidebar .logo span { color: var(--accent2); }
+    #sidebar nav a {
+      display: flex; align-items: center; gap: 10px; padding: 11px 20px;
+      color: var(--muted); text-decoration: none; font-size: .9rem; border-left: 3px solid transparent;
+      transition: all .2s;
+    }
+    #sidebar nav a:hover { color: var(--text); background: rgba(108,99,255,.08); }
+    #sidebar nav a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(108,99,255,.12); font-weight: 600; }
+    #sidebar nav a .icon { font-size: 1.1rem; width: 22px; text-align: center; }
+
+    /* ── Main ── */
+    #main { margin-left: 230px; flex: 1; padding: 32px; max-width: calc(100vw - 230px); }
+    .page { display: none; animation: fadeIn .25s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    h1 { font-size: 1.6rem; margin-bottom: 6px; }
+    h2 { font-size: 1.1rem; margin-bottom: 16px; color: var(--muted); font-weight: 400; }
+    h3 { font-size: 1rem; font-weight: 600; margin-bottom: 12px; }
+
+    /* ── Dashboard Cards ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; position: relative; overflow: hidden;
+    }
+    .kpi::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--accent); }
+    .kpi.green::before { background: var(--accent2); }
+    .kpi.red::before { background: var(--danger); }
+    .kpi.warn::before { background: var(--warn); }
+    .kpi-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 8px; }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; }
+    .kpi-sub { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+
+    /* ── Verfügbar-Bar ── */
+    .avail-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 28px; }
+    .avail-label { font-size: .85rem; color: var(--muted); margin-bottom: 8px; }
+    .avail-amount { font-size: 2.4rem; font-weight: 800; margin-bottom: 16px; }
+    .bar-wrap { background: var(--border); border-radius: 99px; height: 10px; overflow: hidden; margin-bottom: 8px; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width .4s; }
+    .bar-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: .78rem; color: var(--muted); }
+    .bar-legend span { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    /* ── Sections mit Listen ── */
+    .section-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 24px; }
+    .add-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .add-row input, .add-row select {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); padding: 9px 12px; font-size: .88rem; outline: none;
+      transition: border-color .2s;
+    }
+    .add-row input:focus, .add-row select:focus { border-color: var(--accent); }
+    .add-row input[type=text] { flex: 1; min-width: 150px; }
+    .add-row input[type=number] { width: 130px; }
+    .add-row select { min-width: 130px; }
+    .btn {
+      padding: 9px 18px; border: none; border-radius: 8px; font-size: .88rem; font-weight: 600;
+      cursor: pointer; transition: opacity .2s, transform .1s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-success { background: var(--accent2); color: #000; }
+    .btn-danger  { background: var(--danger); color: #fff; }
+
+    /* ── Tabelle / Liste ── */
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    thead th { text-align: left; padding: 8px 12px; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.03); }
+    tbody td { padding: 10px 12px; }
+    .tag {
+      display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: .73rem;
+      font-weight: 600; letter-spacing: .4px;
+    }
+    .tag-fix  { background: rgba(108,99,255,.2); color: #a09bff; }
+    .tag-var  { background: rgba(255,92,122,.2); color: #ff8fab; }
+    .tag-inc  { background: rgba(0,212,170,.2); color: #00d4aa; }
+    .tag-save { background: rgba(255,179,71,.2); color: #ffd07b; }
+    .del-btn { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; transition: color .2s; }
+    .del-btn:hover { color: var(--danger); }
+
+    /* ── Kreditkarten ── */
+    .cc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .cc-card {
+      background: linear-gradient(135deg, #1e2240, #2a2f52);
+      border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+      position: relative; overflow: hidden;
+    }
+    .cc-card::after {
+      content: ''; position: absolute; right: -30px; bottom: -30px;
+      width: 110px; height: 110px; border-radius: 50%;
+      background: rgba(108,99,255,.12);
+    }
+    .cc-name { font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
+    .cc-bank { font-size: .78rem; color: var(--muted); margin-bottom: 18px; }
+    .cc-limit-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin-bottom: 4px; }
+    .cc-used { font-size: 1.3rem; font-weight: 700; color: var(--warn); }
+    .cc-of { font-size: .82rem; color: var(--muted); margin-bottom: 10px; }
+    .cc-bar-wrap { background: rgba(255,255,255,.1); border-radius: 99px; height: 6px; margin-bottom: 10px; overflow: hidden; }
+    .cc-bar-fill { height: 100%; border-radius: 99px; transition: width .4s; }
+    .cc-avail { font-size: .82rem; }
+    .cc-avail strong { color: var(--accent2); }
+    .cc-actions { margin-top: 14px; display: flex; gap: 8px; }
+    .btn-sm { padding: 5px 12px; font-size: .78rem; }
+
+    /* ── Sparpläne ── */
+    .save-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .save-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .save-name { font-size: .95rem; font-weight: 700; margin-bottom: 4px; }
+    .save-meta { font-size: .78rem; color: var(--muted); margin-bottom: 12px; }
+    .save-progress { font-size: .78rem; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; }
+    .save-pct { font-weight: 700; color: var(--accent2); }
+
+    /* ── Monat Selector ── */
+    .month-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
+    .month-bar select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 8px 12px; font-size: .9rem; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 28px; right: 28px; background: var(--accent);
+      color: #fff; padding: 12px 20px; border-radius: 10px; font-size: .88rem;
+      font-weight: 600; opacity: 0; transform: translateY(12px);
+      transition: all .3s; z-index: 9999; pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      #sidebar { width: 56px; }
+      #sidebar .logo, #sidebar nav a span { display: none; }
+      #sidebar nav a { justify-content: center; padding: 14px; }
+      #main { margin-left: 56px; padding: 16px; max-width: calc(100vw - 56px); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══ -->
+<nav id="sidebar">
+  <div class="logo">Finanz<span>planer</span></div>
+  <nav>
+    <a href="#" class="active" data-page="dashboard"><span class="icon">📊</span><span>Dashboard</span></a>
+    <a href="#" data-page="einnahmen"><span class="icon">💰</span><span>Einnahmen</span></a>
+    <a href="#" data-page="fixkosten"><span class="icon">🏠</span><span>Fixkosten</span></a>
+    <a href="#" data-page="ausgaben"><span class="icon">🛒</span><span>Ausgaben</span></a>
+    <a href="#" data-page="sparplaene"><span class="icon">🎯</span><span>Sparpläne</span></a>
+    <a href="#" data-page="kreditkarten"><span class="icon">💳</span><span>Kreditkarten</span></a>
+  </nav>
+</nav>
+
+<!-- ══ MAIN ══ -->
+<main id="main">
+
+  <!-- ── Dashboard ── -->
+  <div id="page-dashboard" class="page active">
+    <h1>Dashboard</h1>
+    <h2>Monatliche Übersicht</h2>
+
+    <div class="month-bar">
+      <label for="selMonth" style="color:var(--muted);font-size:.85rem;">Monat:</label>
+      <select id="selMonth"></select>
+    </div>
+
+    <div class="avail-card" id="availCard">
+      <div class="avail-label">Verfügbares Geld diesen Monat</div>
+      <div class="avail-amount" id="availAmount">€ 0,00</div>
+      <div class="bar-wrap"><div class="bar-fill" id="budgetBar" style="width:0%;background:var(--accent2)"></div></div>
+      <div class="bar-legend" id="barLegend"></div>
+    </div>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="section-card">
+      <h3>Monatsübersicht</h3>
+      <table>
+        <thead><tr><th>Kategorie</th><th>Typ</th><th style="text-align:right">Betrag</th></tr></thead>
+        <tbody id="dashTable"></tbody>
+        <tfoot>
+          <tr style="font-weight:700;border-top:2px solid var(--border)">
+            <td colspan="2" style="padding:10px 12px">Verfügbar</td>
+            <td style="padding:10px 12px;text-align:right" id="dashTotal"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Einnahmen ── -->
+  <div id="page-einnahmen" class="page">
+    <h1>Einnahmen</h1>
+    <h2>Regelmäßige &amp; zusätzliche Einnahmen</h2>
+
+    <div class="section-card">
+      <h3>Neue Einnahme erfassen</h3>
+      <div class="add-row">
+        <input type="text" id="incName" placeholder="Beschreibung (z.B. Gehalt)" />
+        <input type="number" id="incAmount" placeholder="Betrag (€)" min="0" step="0.01" />
+        <select id="incType">
+          <option value="regelmaessig">Regelmäßig</option>
+          <option value="zusaetzlich">Zusätzlich</option>
+        </select>
+        <select id="incMonth"><!-- filled by JS --></select>
+        <button class="btn btn-success" onclick="addIncome()">+ Hinzufügen</button>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <h3>Alle Einnahmen</h3>
+      <table>
+        <thead><tr><th>Beschreibung</th><th>Typ</th><th>Monat</th><th style="text-align:right">Betrag</th><th></th></tr></thead>
+        <tbody id="incomeTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Fixkosten ── -->
+  <div id="page-fixkosten" class="page">
+    <h1>Fixkosten</h1>
+    <h2>Monatlich wiederkehrende Ausgaben</h2>
+
+    <div class="section-card">
+      <h3>Neue Fixkosten erfassen</h3>
+      <div class="add-row">
+        <input type="text" id="fixName" placeholder="Beschreibung (z.B. Miete)" />
+        <input type="number" id="fixAmount" placeholder="Betrag (€)" min="0" step="0.01" />
+        <select id="fixCat">
+          <option value="Wohnen">Wohnen</option>
+          <option value="Versicherung">Versicherung</option>
+          <option value="Mobilität">Mobilität</option>
+          <option value="Kommunikation">Kommunikation</option>
+          <option value="Abonnement">Abonnement</option>
+          <option value="Sonstiges">Sonstiges</option>
+        </select>
+        <button class="btn btn-primary" onclick="addFixed()">+ Hinzufügen</button>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <h3>Alle Fixkosten</h3>
+      <table>
+        <thead><tr><th>Beschreibung</th><th>Kategorie</th><th style="text-align:right">Betrag / Monat</th><th></th></tr></thead>
+        <tbody id="fixTable"></tbody>
+        <tfoot>
+          <tr style="font-weight:700;border-top:1px solid var(--border)">
+            <td colspan="2" style="padding:10px 12px">Gesamt Fixkosten</td>
+            <td style="padding:10px 12px;text-align:right" id="fixTotal"></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Ausgaben ── -->
+  <div id="page-ausgaben" class="page">
+    <h1>Ausgaben</h1>
+    <h2>Variable &amp; einmalige Ausgaben</h2>
+
+    <div class="section-card">
+      <h3>Neue Ausgabe erfassen</h3>
+      <div class="add-row">
+        <input type="text" id="expName" placeholder="Beschreibung" />
+        <input type="number" id="expAmount" placeholder="Betrag (€)" min="0" step="0.01" />
+        <select id="expCat">
+          <option value="Lebensmittel">Lebensmittel</option>
+          <option value="Restaurant">Restaurant / Café</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Freizeit">Freizeit</option>
+          <option value="Gesundheit">Gesundheit</option>
+          <option value="Reise">Reise</option>
+          <option value="Sonstiges">Sonstiges</option>
+        </select>
+        <select id="expMonth"><!-- filled by JS --></select>
+        <button class="btn btn-danger" onclick="addExpense()">+ Hinzufügen</button>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <h3>Alle Ausgaben</h3>
+      <table>
+        <thead><tr><th>Beschreibung</th><th>Kategorie</th><th>Monat</th><th style="text-align:right">Betrag</th><th></th></tr></thead>
+        <tbody id="expTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Sparpläne ── -->
+  <div id="page-sparplaene" class="page">
+    <h1>Sparpläne</h1>
+    <h2>Ziele setzen &amp; Fortschritt verfolgen</h2>
+
+    <div class="section-card">
+      <h3>Neuen Sparplan anlegen</h3>
+      <div class="add-row">
+        <input type="text" id="savName" placeholder="Ziel (z.B. Urlaub, Notgroschen)" />
+        <input type="number" id="savTarget" placeholder="Zielbe­trag (€)" min="0" step="0.01" />
+        <input type="number" id="savMonthly" placeholder="Monatl. Sparbetrag (€)" min="0" step="0.01" />
+        <input type="number" id="savCurrent" placeholder="Bereits gespart (€)" min="0" step="0.01" />
+        <button class="btn btn-success" onclick="addSaving()">+ Anlegen</button>
+      </div>
+    </div>
+
+    <div class="save-grid" id="saveGrid"></div>
+  </div>
+
+  <!-- ── Kreditkarten ── -->
+  <div id="page-kreditkarten" class="page">
+    <h1>Kreditkarten</h1>
+    <h2>Kreditrahmen im Überblick</h2>
+
+    <div class="section-card">
+      <h3>Neue Kreditkarte erfassen</h3>
+      <div class="add-row">
+        <input type="text" id="ccName" placeholder="Kartenname (z.B. Visa Gold)" />
+        <input type="text" id="ccBank" placeholder="Bank / Anbieter" />
+        <input type="number" id="ccLimit" placeholder="Kreditrahmen (€)" min="0" step="0.01" />
+        <input type="number" id="ccUsed" placeholder="Genutzt (€)" min="0" step="0.01" />
+        <button class="btn btn-primary" onclick="addCard()">+ Hinzufügen</button>
+      </div>
+    </div>
+
+    <div class="cc-grid" id="ccGrid"></div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  State & Persistence
+// ══════════════════════════════════════════════════════
+const KEY = 'finanzplaner_v1';
+let db = load();
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || defaultDb(); }
+  catch { return defaultDb(); }
+}
+function defaultDb() {
+  return { income: [], fixed: [], expenses: [], savings: [], cards: [] };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+// ══════════════════════════════════════════════════════
+//  Helpers
+// ══════════════════════════════════════════════════════
+const fmt = n => '€ ' + (Number(n)||0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const curMonthKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+function monthLabel(key) {
+  if (!key) return '—';
+  const [y, m] = key.split('-');
+  return `${MONTHS[parseInt(m,10)-1]} ${y}`;
+}
+
+function buildMonthOptions(selId, val) {
+  const sel = document.getElementById(selId);
+  sel.innerHTML = '';
+  const now = new Date();
+  for (let i = -2; i <= 6; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = monthLabel(key);
+    if (key === (val || curMonthKey())) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ══════════════════════════════════════════════════════
+//  Navigation
+// ══════════════════════════════════════════════════════
+document.querySelectorAll('#sidebar nav a').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    document.querySelectorAll('#sidebar nav a').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+    a.classList.add('active');
+    const pg = document.getElementById('page-' + a.dataset.page);
+    if (pg) { pg.classList.add('active'); renderAll(); }
+  });
+});
+
+// ══════════════════════════════════════════════════════
+//  Dashboard
+// ══════════════════════════════════════════════════════
+function renderDashboard() {
+  const month = document.getElementById('selMonth').value || curMonthKey();
+
+  // Einnahmen für diesen Monat
+  const incTotal = db.income
+    .filter(i => i.type === 'regelmaessig' || i.month === month)
+    .reduce((s, i) => s + i.amount, 0);
+
+  // Fixkosten immer
+  const fixTotal = db.fixed.reduce((s, f) => s + f.amount, 0);
+
+  // Variable Ausgaben für diesen Monat
+  const expTotal = db.expenses.filter(e => e.month === month).reduce((s, e) => s + e.amount, 0);
+
+  // Sparraten
+  const saveTotal = db.savings.reduce((s, sv) => s + sv.monthly, 0);
+
+  // Verfügbar
+  const avail = incTotal - fixTotal - expTotal - saveTotal;
+
+  // KPI
+  const kpiData = [
+    { label: 'Einnahmen', value: incTotal, cls: 'green' },
+    { label: 'Fixkosten', value: fixTotal, cls: 'red' },
+    { label: 'Variable Ausgaben', value: expTotal, cls: 'red' },
+    { label: 'Sparraten', value: saveTotal, cls: 'warn' },
+    { label: 'Verfügbar', value: avail, cls: avail >= 0 ? 'green' : 'red' },
+  ];
+  const grid = document.getElementById('kpiGrid');
+  grid.innerHTML = kpiData.map(k => `
+    <div class="kpi ${k.cls}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${fmt(k.value)}</div>
+    </div>`).join('');
+
+  // Avail card
+  document.getElementById('availAmount').textContent = fmt(avail);
+  document.getElementById('availAmount').style.color = avail >= 0 ? 'var(--accent2)' : 'var(--danger)';
+
+  const total = incTotal || 1;
+  const segments = [
+    { label: 'Fixkosten', v: fixTotal, color: 'var(--danger)' },
+    { label: 'Ausgaben', v: expTotal, color: 'var(--warn)' },
+    { label: 'Sparen', v: saveTotal, color: '#a09bff' },
+    { label: 'Frei', v: Math.max(avail, 0), color: 'var(--accent2)' },
+  ];
+  // Multi-segment bar
+  const barPcts = segments.map(s => Math.min(100, (s.v / total) * 100));
+  const bar = document.getElementById('budgetBar').parentElement;
+  bar.innerHTML = segments.map((s, i) =>
+    `<div style="height:100%;width:${barPcts[i]}%;background:${s.color};display:inline-block;transition:width .4s"></div>`
+  ).join('');
+  document.getElementById('barLegend').innerHTML = segments.map(s =>
+    `<span><span class="dot" style="background:${s.color}"></span>${s.label}: ${fmt(s.v)}</span>`
+  ).join('');
+
+  // Table
+  const tbody = document.getElementById('dashTable');
+  const rows = [];
+  db.income.filter(i => i.type === 'regelmaessig' || i.month === month)
+    .forEach(i => rows.push({ name: i.name, type: 'Einnahme', amount: +i.amount, sign: '+', color: 'var(--accent2)' }));
+  db.fixed.forEach(f => rows.push({ name: f.name, type: 'Fixkosten', amount: -f.amount, sign: '-', color: 'var(--danger)' }));
+  db.expenses.filter(e => e.month === month)
+    .forEach(e => rows.push({ name: e.name, type: e.category, amount: -e.amount, sign: '-', color: 'var(--warn)' }));
+  db.savings.forEach(sv => rows.push({ name: sv.name, type: 'Sparplan', amount: -sv.monthly, sign: '-', color: '#a09bff' }));
+
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.name}</td>
+      <td><span class="tag ${r.sign==='+'?'tag-inc':'tag-fix'}">${r.type}</span></td>
+      <td style="text-align:right;color:${r.color};font-weight:600">${r.sign === '+' ? '' : '−'}${fmt(Math.abs(r.amount))}</td>
+    </tr>`).join('') || '<tr><td colspan="3" style="color:var(--muted);padding:12px">Noch keine Einträge.</td></tr>';
+
+  document.getElementById('dashTotal').textContent = fmt(avail);
+  document.getElementById('dashTotal').style.color = avail >= 0 ? 'var(--accent2)' : 'var(--danger)';
+}
+
+// ══════════════════════════════════════════════════════
+//  Einnahmen
+// ══════════════════════════════════════════════════════
+function addIncome() {
+  const name = document.getElementById('incName').value.trim();
+  const amount = parseFloat(document.getElementById('incAmount').value);
+  const type = document.getElementById('incType').value;
+  const month = document.getElementById('incMonth').value;
+  if (!name || !amount || amount <= 0) { toast('Bitte Name und gültigen Betrag eingeben.'); return; }
+  db.income.push({ id: uid(), name, amount, type, month });
+  save(); renderAll();
+  document.getElementById('incName').value = '';
+  document.getElementById('incAmount').value = '';
+  toast('Einnahme gespeichert!');
+}
+function delIncome(id) { db.income = db.income.filter(i => i.id !== id); save(); renderAll(); }
+
+function renderIncome() {
+  const tbody = document.getElementById('incomeTable');
+  tbody.innerHTML = db.income.map(i => `
+    <tr>
+      <td>${i.name}</td>
+      <td><span class="tag tag-inc">${i.type === 'regelmaessig' ? 'Regelmäßig' : 'Zusätzlich'}</span></td>
+      <td>${i.type === 'regelmaessig' ? '<em style="color:var(--muted)">jeden Monat</em>' : monthLabel(i.month)}</td>
+      <td style="text-align:right;color:var(--accent2);font-weight:600">${fmt(i.amount)}</td>
+      <td><button class="del-btn" onclick="delIncome('${i.id}')">🗑</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);padding:12px">Noch keine Einnahmen.</td></tr>';
+}
+
+// ══════════════════════════════════════════════════════
+//  Fixkosten
+// ══════════════════════════════════════════════════════
+function addFixed() {
+  const name = document.getElementById('fixName').value.trim();
+  const amount = parseFloat(document.getElementById('fixAmount').value);
+  const category = document.getElementById('fixCat').value;
+  if (!name || !amount || amount <= 0) { toast('Bitte Name und Betrag eingeben.'); return; }
+  db.fixed.push({ id: uid(), name, amount, category });
+  save(); renderAll();
+  document.getElementById('fixName').value = '';
+  document.getElementById('fixAmount').value = '';
+  toast('Fixkosten gespeichert!');
+}
+function delFixed(id) { db.fixed = db.fixed.filter(f => f.id !== id); save(); renderAll(); }
+
+function renderFixed() {
+  const tbody = document.getElementById('fixTable');
+  tbody.innerHTML = db.fixed.map(f => `
+    <tr>
+      <td>${f.name}</td>
+      <td><span class="tag tag-fix">${f.category}</span></td>
+      <td style="text-align:right;color:var(--danger);font-weight:600">${fmt(f.amount)}</td>
+      <td><button class="del-btn" onclick="delFixed('${f.id}')">🗑</button></td>
+    </tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted);padding:12px">Noch keine Fixkosten.</td></tr>';
+  const total = db.fixed.reduce((s, f) => s + f.amount, 0);
+  document.getElementById('fixTotal').textContent = fmt(total);
+  document.getElementById('fixTotal').style.color = 'var(--danger)';
+}
+
+// ══════════════════════════════════════════════════════
+//  Ausgaben
+// ══════════════════════════════════════════════════════
+function addExpense() {
+  const name = document.getElementById('expName').value.trim();
+  const amount = parseFloat(document.getElementById('expAmount').value);
+  const category = document.getElementById('expCat').value;
+  const month = document.getElementById('expMonth').value;
+  if (!name || !amount || amount <= 0) { toast('Bitte Name und Betrag eingeben.'); return; }
+  db.expenses.push({ id: uid(), name, amount, category, month });
+  save(); renderAll();
+  document.getElementById('expName').value = '';
+  document.getElementById('expAmount').value = '';
+  toast('Ausgabe gespeichert!');
+}
+function delExpense(id) { db.expenses = db.expenses.filter(e => e.id !== id); save(); renderAll(); }
+
+function renderExpenses() {
+  const tbody = document.getElementById('expTable');
+  tbody.innerHTML = db.expenses.map(e => `
+    <tr>
+      <td>${e.name}</td>
+      <td><span class="tag tag-var">${e.category}</span></td>
+      <td>${monthLabel(e.month)}</td>
+      <td style="text-align:right;color:var(--warn);font-weight:600">${fmt(e.amount)}</td>
+      <td><button class="del-btn" onclick="delExpense('${e.id}')">🗑</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);padding:12px">Noch keine Ausgaben.</td></tr>';
+}
+
+// ══════════════════════════════════════════════════════
+//  Sparpläne
+// ══════════════════════════════════════════════════════
+function addSaving() {
+  const name = document.getElementById('savName').value.trim();
+  const target = parseFloat(document.getElementById('savTarget').value);
+  const monthly = parseFloat(document.getElementById('savMonthly').value);
+  const current = parseFloat(document.getElementById('savCurrent').value) || 0;
+  if (!name || !target || !monthly) { toast('Bitte alle Pflichtfelder ausfüllen.'); return; }
+  db.savings.push({ id: uid(), name, target, monthly, current });
+  save(); renderAll();
+  document.getElementById('savName').value = '';
+  document.getElementById('savTarget').value = '';
+  document.getElementById('savMonthly').value = '';
+  document.getElementById('savCurrent').value = '';
+  toast('Sparplan angelegt!');
+}
+function delSaving(id) { db.savings = db.savings.filter(s => s.id !== id); save(); renderAll(); }
+function depositSaving(id) {
+  const sv = db.savings.find(s => s.id === id);
+  if (!sv) return;
+  const amt = parseFloat(prompt(`Einzahlung für "${sv.name}" (€):`) || '0');
+  if (amt > 0) { sv.current += amt; save(); renderAll(); toast(fmt(amt) + ' eingezahlt!'); }
+}
+
+function renderSavings() {
+  const grid = document.getElementById('saveGrid');
+  if (!db.savings.length) { grid.innerHTML = '<p style="color:var(--muted)">Noch keine Sparpläne.</p>'; return; }
+  grid.innerHTML = db.savings.map(sv => {
+    const pct = Math.min(100, (sv.current / sv.target) * 100).toFixed(1);
+    const remaining = Math.max(0, sv.target - sv.current);
+    const months = sv.monthly > 0 ? Math.ceil(remaining / sv.monthly) : '∞';
+    return `
+    <div class="save-card">
+      <div style="display:flex;justify-content:space-between;align-items:start">
+        <div>
+          <div class="save-name">${sv.name}</div>
+          <div class="save-meta">Monatl. ${fmt(sv.monthly)} · Ziel ${fmt(sv.target)}</div>
+        </div>
+        <button class="del-btn" onclick="delSaving('${sv.id}')">🗑</button>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:var(--accent2)"></div></div>
+      <div class="save-progress">
+        <span>Gespart: <strong style="color:var(--accent2)">${fmt(sv.current)}</strong></span>
+        <span class="save-pct">${pct}%</span>
+      </div>
+      <div style="font-size:.78rem;color:var(--muted);margin-top:6px">Noch ${fmt(remaining)} · ca. ${months} Monate</div>
+      <div style="margin-top:12px">
+        <button class="btn btn-success btn-sm" onclick="depositSaving('${sv.id}')">💸 Einzahlen</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════
+//  Kreditkarten
+// ══════════════════════════════════════════════════════
+function addCard() {
+  const name = document.getElementById('ccName').value.trim();
+  const bank = document.getElementById('ccBank').value.trim();
+  const limit = parseFloat(document.getElementById('ccLimit').value);
+  const used = parseFloat(document.getElementById('ccUsed').value) || 0;
+  if (!name || !limit || limit <= 0) { toast('Bitte Kartenname und Kreditrahmen eingeben.'); return; }
+  db.cards.push({ id: uid(), name, bank, limit, used });
+  save(); renderAll();
+  document.getElementById('ccName').value = '';
+  document.getElementById('ccBank').value = '';
+  document.getElementById('ccLimit').value = '';
+  document.getElementById('ccUsed').value = '';
+  toast('Kreditkarte gespeichert!');
+}
+function delCard(id) { db.cards = db.cards.filter(c => c.id !== id); save(); renderAll(); }
+function updateCardUsed(id) {
+  const c = db.cards.find(c => c.id === id);
+  if (!c) return;
+  const val = parseFloat(prompt(`Genutzten Betrag für "${c.name}" aktualisieren (€):`, c.used) || c.used);
+  if (!isNaN(val) && val >= 0) { c.used = Math.min(val, c.limit); save(); renderAll(); toast('Aktualisiert!'); }
+}
+
+function renderCards() {
+  const grid = document.getElementById('ccGrid');
+  if (!db.cards.length) { grid.innerHTML = '<p style="color:var(--muted)">Noch keine Kreditkarten erfasst.</p>'; return; }
+  grid.innerHTML = db.cards.map(c => {
+    const pct = Math.min(100, (c.used / c.limit) * 100);
+    const avail = c.limit - c.used;
+    const barColor = pct > 80 ? 'var(--danger)' : pct > 50 ? 'var(--warn)' : 'var(--accent2)';
+    return `
+    <div class="cc-card">
+      <div style="display:flex;justify-content:space-between">
+        <div>
+          <div class="cc-name">💳 ${c.name}</div>
+          <div class="cc-bank">${c.bank || '—'}</div>
+        </div>
+        <button class="del-btn" onclick="delCard('${c.id}')">🗑</button>
+      </div>
+      <div class="cc-limit-label">Genutzt</div>
+      <div class="cc-used">${fmt(c.used)}</div>
+      <div class="cc-of">von ${fmt(c.limit)} Limit</div>
+      <div class="cc-bar-wrap"><div class="cc-bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+      <div class="cc-avail">Verfügbar: <strong>${fmt(avail)}</strong></div>
+      <div class="cc-actions">
+        <button class="btn btn-primary btn-sm" onclick="updateCardUsed('${c.id}')">✏️ Aktualisieren</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════
+//  Init & renderAll
+// ══════════════════════════════════════════════════════
+function renderAll() {
+  renderDashboard();
+  renderIncome();
+  renderFixed();
+  renderExpenses();
+  renderSavings();
+  renderCards();
+}
+
+function init() {
+  // Month selectors
+  buildMonthOptions('selMonth', curMonthKey());
+  buildMonthOptions('incMonth', curMonthKey());
+  buildMonthOptions('expMonth', curMonthKey());
+
+  document.getElementById('selMonth').addEventListener('change', renderDashboard);
+
+  renderAll();
+}
+
+init();
+</script>
+</body>
+</html>
